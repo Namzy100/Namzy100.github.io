@@ -16,7 +16,10 @@ st.markdown(
     """
     <style>
       .stApp {background: #101216; color: #EEE9DC;}
-      .block-container {max-width: 1120px; padding-top: 2.1rem; padding-bottom: 5rem;}
+      .block-container {max-width: 1120px; padding-top: 6rem !important; padding-bottom: 5rem;}
+      @media (max-width: 768px) {
+        .block-container {padding-top: 5rem !important;}
+      }
       h1,h2,h3 {letter-spacing: -.025em;}
       h1 {font-size: clamp(2.5rem, 5vw, 4.5rem) !important; line-height:1.09;}
       h2 {padding-top: .3rem;}
