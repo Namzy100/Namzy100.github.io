@@ -71,7 +71,8 @@ except Exception as error:
 
 ratings = movies[
     movies["IMDB_Rating"].between(0, 10) &
-    movies["Production_Budget"].gt(0)
+    movies["Production_Budget"].ge(100_000) &
+    movies["Worldwide_Gross"].gt(0)
 ].copy()
 ratings["Budget_Log"] = ratings["Production_Budget"].apply(
     lambda amount: __import__("math").log10(amount)
@@ -94,17 +95,24 @@ st.markdown(
 
 metric1, metric2, metric3 = st.columns(3)
 metric1.metric("Movies in dataset", f"{len(movies):,}")
-metric2.metric("Movies with budget + IMDb score", f"{len(ratings):,}")
-metric3.metric("Budget–rating correlation", f"{correlation:+.2f}",
-               help="Correlation between the logarithm of production budget and IMDb rating, not causation.")
+metric2.metric("Movies with budget, gross + IMDb", f"{len(ratings):,}")
+metric3.metric("Budget–IMDb correlation", f"{correlation:+.2f}",
+               help="Correlation between log production budget and IMDb rating in the filtered historical sample; this is not a causal estimate.")
 
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
-st.subheader("01 / Are expensive movies more loved?")
+st.subheader("01 / The three-way test: budget, box office and ratings")
 st.write(
-    "The first question sounds simple: if a movie costs more to make, do audiences rate it "
-    "more highly? Each dot is a film. Moving right means a bigger production budget; moving "
-    "up means a higher IMDb rating. The budget axis uses a logarithmic scale so smaller "
-    "movies don't disappear beside giant productions."
+    "Here is the question at the heart of the project: do movies that cost more "
+    "also bring in more ticket revenue and earn better audience ratings? Each dot "
+    "is one movie. Its horizontal position shows the production budget, its height "
+    "shows worldwide box-office revenue, and its color shows whether it reached "
+    "an IMDb rating of at least 7 out of 10. Both money axes use a logarithmic "
+    "scale so smaller films can share the picture with major studio releases."
+)
+st.caption(
+    "The dotted reference line marks where reported worldwide gross equals the "
+    "production budget. Above it does NOT mean profitable: cinemas, distributors, "
+    "marketing and other costs still have to be paid."
 )
 
 all_genres = sorted(g for g in movies["Major_Genre"].unique() if g != "Not listed")
@@ -137,27 +145,42 @@ else:
 
     brush = alt.selection_interval(name="selected_films", encodings=["x", "y"])
 
+    filtered["Worldwide_M"] = filtered["Worldwide_Gross"] / 1_000_000
+    filtered["Reception"] = filtered["IMDB_Rating"].apply(
+        lambda rating: "IMDb 7+" if rating >= 7 else "Below IMDb 7"
+    )
+
     driver = (
         alt.Chart(filtered)
-        .mark_circle(size=57)
+        .mark_circle(size=70, opacity=.70)
         .encode(
             x=alt.X("Budget_M:Q", scale=alt.Scale(type="log"),
                     axis=alt.Axis(format="~g", tickCount=7),
                     title="Production budget (USD millions, log scale)"),
-            y=alt.Y("IMDB_Rating:Q", scale=alt.Scale(domain=[0, 10]),
-                    title="IMDb rating (out of 10)"),
-            color=alt.condition(brush, alt.value(GOLD), alt.value("#788492")),
-            opacity=alt.condition(brush, alt.value(.85), alt.value(.20)),
+            y=alt.Y("Worldwide_M:Q", scale=alt.Scale(type="log"),
+                    axis=alt.Axis(format="~g", tickCount=7),
+                    title="Worldwide box-office revenue (USD millions, log scale)"),
+            color=alt.Color(
+                "Reception:N",
+                scale=alt.Scale(
+                    domain=["IMDb 7+", "Below IMDb 7"],
+                    range=[GOLD, BLUE]
+                ),
+                title="Audience reception"
+            ),
+            opacity=alt.condition(brush, alt.value(.88), alt.value(.16)),
             tooltip=[
                 alt.Tooltip("Title:N", title="Film"),
                 alt.Tooltip("Major_Genre:N", title="Genre"),
                 alt.Tooltip("Budget_M:Q", title="Budget ($M)", format=".2f"),
+                alt.Tooltip("Worldwide_M:Q", title="Worldwide gross ($M)", format=".2f"),
                 alt.Tooltip("IMDB_Rating:Q", title="IMDb", format=".1f"),
                 alt.Tooltip("Gross_Multiple:Q", title="Worldwide gross / budget", format=".2f")
             ]
         )
         .add_params(brush)
-        .properties(width=800, height=375, title="Explore the films — drag to select")
+        .properties(width=800, height=405,
+                    title="Every dot is a film: budget vs. box office, colored by rating")
     )
 
     chosen_genres = (
@@ -209,11 +232,12 @@ else:
     st.altair_chart(dashboard, use_container_width=True, theme=None)
 
     st.markdown(
-        "This is the part of the story you can investigate yourself. Select a cluster of "
-        "expensive films with modest ratings, then try a cluster of less expensive, "
-        "highly rated films. Watch how the mix of genres and critic opinions changes. "
-        "Then hover over individual dots to see the recorded box-office gross multiple. "
-        "The selection shows how budgets, ratings and genres can tell different stories."
+        "Try brushing a group of low-budget films with strong ticket sales, then "
+        "brush a group of large-budget films. The charts below update with the "
+        "genres and critic scores of your selection. Hover over the dots to "
+        "compare individual films and their gross-to-budget multiples. Gold dots "
+        "reached IMDb 7; blue dots did not. Box-office reach and audience love "
+        "are related questions, but they are not the same thing."
     )
 
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
@@ -244,7 +268,7 @@ except Exception as error:
     st.stop()
 
 tmdb_financial = tmdb[
-    tmdb["budget"].gt(0) &
+    tmdb["budget"].ge(100_000) &
     tmdb["revenue"].gt(0) &
     tmdb["vote_average"].between(0, 10) &
     tmdb["vote_count"].ge(50)
@@ -254,8 +278,8 @@ tmdb_financial["Gross_Multiple"] = (
 )
 tmdb_financial["Budget_Group"] = pd.cut(
     tmdb_financial["budget"],
-    bins=[0, 1_000_000, 10_000_000, 50_000_000, float("inf")],
-    labels=["Under $1M", "$1M–$10M", "$10M–$50M", "Over $50M"]
+    bins=[99_999, 1_000_000, 10_000_000, 50_000_000, float("inf")],
+    labels=["$0.1M–$1M", "$1M–$10M", "$10M–$50M", "Over $50M"]
 )
 budget_stats = (
     tmdb_financial.groupby("Budget_Group", observed=True)["Gross_Multiple"]
@@ -266,7 +290,7 @@ budget_plot = (
     alt.Chart(budget_stats)
     .mark_bar(color=GOLD, cornerRadiusEnd=3)
     .encode(
-        x=alt.X("Budget_Group:N", sort=["Under $1M", "$1M–$10M", "$10M–$50M", "Over $50M"],
+        x=alt.X("Budget_Group:N", sort=["$0.1M–$1M", "$1M–$10M", "$10M–$50M", "Over $50M"],
                 title="Recorded production budget"),
         y=alt.Y("median:Q", title="Median worldwide revenue / budget"),
         tooltip=[
@@ -287,7 +311,8 @@ st.caption(
 st.write(
     "These bars aren't a ranking of profit. Revenue is the amount of money reported "
     "from ticket sales, not what a studio takes home after marketing, distribution and "
-    "other costs. And films with missing or zero budget or revenue were left out. "
+    "other costs. Films with missing revenue or budgets below $100,000 were left out " 
+    "to avoid implausibly tiny budget entries distorting the comparisons. "
     "Still, this is a way to compare commercial outcomes without treating a movie "
     "with a $2 million budget as if it needed the same ticket sales as one costing $200 million."
 )
@@ -409,11 +434,19 @@ with st.expander("Data sources, analysis code and important limitations"):
         "[the public GitHub source](" + CODE_URL + ")."
     )
     st.markdown(
-        "**Methods:** The central chart shows positive budgets and valid IMDb scores, "
-        "with optional genre and vote-count filters. The independent TMDB figures "
-        "exclude missing, zero or negative budgets/revenue and require at least 50 "
-        "ratings votes. Budget-group results use medians; genre points require "
-        "at least 40 qualifying movie records. Films can belong to multiple genres."
+        "**Methods:** The main chart shows films with recorded budgets of at least "
+        "$100,000, positive worldwide revenue, and IMDb scores between 0 and 10, "
+        "with optional genre and vote-count filters. Its dot color distinguishes "
+        "IMDb ratings of 7+ from lower scores. The independent TMDB figures also "
+        "require at least $100,000 in budget, positive reported revenue and "
+        "at least 50 rating votes. Budget-group results use medians; genre points "
+        "require at least 40 qualifying movies. Films may belong to multiple genres."
+    )
+    st.markdown(
+        "**Important:** Because the two datasets cover different historical film "
+        "samples, the supporting figures are a comparison, not a direct "
+        "movie-by-movie validation. The $100,000 threshold is a cleaning choice "
+        "rather than an industry definition of a small-budget film."
     )
     st.markdown(
         "**Limitations:** Worldwide gross divided by production budget is **not profit** "
