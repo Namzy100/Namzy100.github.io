@@ -44,6 +44,7 @@ st.title("The Blockbuster Myth")
 st.markdown('<p class="deck">A bigger budget can buy spectacle. Can it buy an audience—or a hit?</p>',
             unsafe_allow_html=True)
 st.markdown("**Written and visualized by Naman Behl** · Individual project")
+st.caption("TWO DATA SOURCES · THREE CHAPTERS · ORIGINAL INTERACTIVE VISUALIZATIONS")
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
 
 
@@ -244,6 +245,9 @@ else:
     ).configure_title(fontSize=17, anchor="start")
 
     st.altair_chart(dashboard, use_container_width=True, theme=None)
+    st.caption("Main interactive figure · Original by Naman Behl using Vega Movies.")
+    st.markdown("**Source:** [Vega Movies](" + DATA_PAGE + ") · "
+                "[JSON used](" + DATA_URL + ") · [Original chart code](" + CODE_URL + ")")
 
     st.markdown(
         "Try brushing a group of low-budget films with strong ticket sales, then "
@@ -362,6 +366,8 @@ st.caption(
     "ORIGINAL CONTEXTUAL FIGURE 1 · Independent TMDB 5000 Movies sample · "
     "Naman Behl · Movie counts appear on hover."
 )
+st.markdown("**Source:** [TMDB 5000 dataset](" + TMDB_PAGE + ") · "
+            "[CSV used](" + TMDB_URL + ") · [Original chart code](" + CODE_URL + ")")
 if len(tier_stats) > 1:
     first = tier_stats.loc[tier_stats["Budget_Tier"] == "$1–10M"]
     big = tier_stats.loc[tier_stats["Budget_Tier"] == "Over $50M"]
@@ -451,6 +457,8 @@ st.caption(
     "A film may belong to multiple genres; figures show each genre's share "
     "among eligible films with at least 40 examples."
 )
+st.markdown("**Source:** [TMDB 5000 dataset](" + TMDB_PAGE + ") · "
+            "[CSV used](" + TMDB_URL + ") · [Original chart code](" + CODE_URL + ")")
 if len(genre_stats):
     leader = genre_stats.iloc[0]
     st.markdown(
