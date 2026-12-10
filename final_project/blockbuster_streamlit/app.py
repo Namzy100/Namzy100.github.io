@@ -19,9 +19,9 @@ st.markdown(
     """
     <style>
       .stApp {background: #101216; color: #EEE9DC;}
-      .block-container {max-width: 1120px; padding-top: 6rem !important; padding-bottom: 5rem;}
+      .block-container {max-width: 1120px; padding-top: 8.5rem !important; padding-bottom: 5rem;}
       @media (max-width: 768px) {
-        .block-container {padding-top: 5rem !important;}
+        .block-container {padding-top: 6.5rem !important;}
       }
       h1,h2,h3 {letter-spacing: -.025em;}
       h1 {font-size: clamp(2.5rem, 5vw, 4.5rem) !important; line-height:1.09;}
@@ -122,9 +122,9 @@ st.caption(
 all_genres = sorted(g for g in movies["Major_Genre"].unique() if g != "Not listed")
 left, right = st.columns([2, 1])
 with left:
-    selected_genres = st.multiselect(
-        "Genres to include", options=all_genres, default=all_genres,
-        help="Start with all genres, then narrow your view."
+    chosen_genre = st.selectbox(
+        "Explore a genre", options=["All genres"] + all_genres, index=0,
+        help="See the whole dataset, or focus on one genre."
     )
 with right:
     min_votes = st.select_slider(
@@ -135,7 +135,8 @@ with right:
     )
 
 filtered = ratings[
-    ratings["Major_Genre"].isin(selected_genres) &
+    (ratings["Major_Genre"].eq(chosen_genre) if chosen_genre != "All genres"
+     else ratings["Major_Genre"].isin(all_genres)) &
     ratings["IMDB_Votes"].ge(min_votes)
 ].copy()
 
@@ -363,9 +364,12 @@ tier_plot = (
 )
 st.altair_chart(tier_plot, use_container_width=True, theme=None)
 st.caption(
-    "ORIGINAL CONTEXTUAL FIGURE 1 · Independent TMDB 5000 Movies sample · "
-    "Naman Behl · Movie counts appear on hover."
+    "ORIGINAL CONTEXTUAL FIGURE 1 · TMDB 5000 Movies · Naman Behl. "
+    "The four budget groups have different sample sizes; counts appear below and on hover."
 )
+st.caption("Films in each bracket: " + " · ".join(
+    f"{row.Budget_Tier}: {row.films:,}" for row in tier_stats.itertuples()
+))
 st.markdown("**Source:** [TMDB 5000 dataset](" + TMDB_PAGE + ") · "
             "[CSV used](" + TMDB_URL + ") · [Original chart code](" + CODE_URL + ")")
 if len(tier_stats) > 1:
@@ -386,6 +390,8 @@ if len(tier_stats) > 1:
             "not profit or the absolute size of the box office."
         )
 st.write(
+    "The unusually high multiple in the smallest budget group deserves caution: "
+    "small samples and missing box-office records can exaggerate apparent success. "
     "This doesn't make small films a safer investment. An expensive movie may "
     "bring in vastly more money overall, and we can't see its full marketing, "
     "distribution or financing costs. Also, the dataset excludes films with "
@@ -395,7 +401,7 @@ st.write(
 
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
 st.markdown('<div class="chapter">CHAPTER THREE / THE DOUBLE WIN</div>', unsafe_allow_html=True)
-st.subheader("Can a genre deliver both an audience and a return?")
+st.subheader("Can a genre deliver both strong ratings and box-office reach?")
 st.write(
     "A high gross multiple alone isn't the entire story. What about audience "
     "reception? To look for both at once, I defined a **double win** as a film "
