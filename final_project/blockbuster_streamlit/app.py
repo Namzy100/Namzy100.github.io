@@ -1,7 +1,8 @@
-"""IS 445 Final Project Part 3.1 — a public-facing cinema data story."""
+"""IS 445 Final Project Part 3.4 — an evidence-led cinema data story."""
 import altair as alt
 import json
 import pandas as pd
+import numpy as np
 import streamlit as st
 
 DATA_URL = "https://cdn.jsdelivr.net/npm/vega-datasets@1/data/movies.json"
@@ -30,6 +31,9 @@ st.markdown(
       .deck {font-size:1.28rem; color:#C7C6C0; max-width:830px; line-height:1.55;}
       .rule {height:1px; background:#3D4147; margin:1.5rem 0 2rem;}
       .note {font-size:.9rem; color:#B9BBC2;}
+      .chapter {font-size:.78rem; letter-spacing:.13em; color:#D3A64D; font-weight:750; margin-top:1rem;}
+      div[data-testid="stMetric"] {border-top:1px solid #3F4147; padding-top:14px;}
+      .stAlert {border-radius:10px;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -38,7 +42,7 @@ st.markdown(
 st.markdown('<div class="eyebrow">A CINEMA DATA STORY  /  IS 445 FINAL PROJECT</div>',
             unsafe_allow_html=True)
 st.title("The Blockbuster Myth")
-st.markdown('<p class="deck">Can a smaller-budget film win at the box office and with audiences?</p>',
+st.markdown('<p class="deck">A bigger budget can buy spectacle. Can it buy an audience—or a hit?</p>',
             unsafe_allow_html=True)
 st.markdown("**Written and visualized by Naman Behl** · Individual project")
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
@@ -94,10 +98,10 @@ st.markdown(
 )
 
 metric1, metric2, metric3 = st.columns(3)
-metric1.metric("Movies in dataset", f"{len(movies):,}")
+metric1.metric("Films in Vega Movies", f"{len(movies):,}")
 metric2.metric("Movies with budget, gross + IMDb", f"{len(ratings):,}")
-metric3.metric("Budget–IMDb correlation", f"{correlation:+.2f}",
-               help="Correlation between log production budget and IMDb rating in the filtered historical sample; this is not a causal estimate.")
+metric3.metric("Budget vs. IMDb association", f"{correlation:+.2f}",
+               help="Pearson correlation between log budget and IMDb rating, using eligible historical films. Association is not causation.")
 
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
 st.subheader("01 / The three-way test: budget, box office and ratings")
@@ -152,7 +156,7 @@ else:
 
     driver = (
         alt.Chart(filtered)
-        .mark_circle(size=70, opacity=.70)
+        .mark_circle(size=70)
         .encode(
             x=alt.X("Budget_M:Q", scale=alt.Scale(type="log"),
                     axis=alt.Axis(format="~g", tickCount=7),
@@ -222,7 +226,7 @@ else:
         .properties(width=350, height=270, title="Do critics agree with viewers?")
     )
 
-    # One-to-one gross/budget reference, not a profit threshold.
+    # The line is a reference for revenue, NOT a break-even line.
     budget_reference = (
         alt.Chart(pd.DataFrame({
             "Budget_M": [0.1, 1_000],
@@ -251,17 +255,19 @@ else:
         "are related questions, but they are not the same thing."
     )
 
-st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
-st.subheader("02 / The smaller-film gamble")
-st.write(
-    "Now let's look at another collection of movies. The TMDB 5000 dataset records "
-    "budgets, worldwide box-office revenue, audience scores and genres for a different "
-    "sample of films. I grouped its movies into budget ranges and calculated the "
-    "middle (median) amount of worldwide revenue recorded per dollar of production "
-    "budget. This matters because a smaller film might generate a bigger multiple "
-    "even when its total ticket sales are lower."
-)
 
+st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
+st.markdown('<div class="chapter">CHAPTER TWO / AN INDEPENDENT CHECK</div>', unsafe_allow_html=True)
+st.subheader("What happens when the budget is smaller?")
+st.write(
+    "The first chart shows individual films, but one collection isn't enough to "
+    "settle a question about the movie industry. So I turned to a second source: "
+    "the TMDB 5000 Movies dataset. It covers a different historical sample and "
+    "includes budgets, worldwide revenue, audience ratings and genres. "
+    "I haven't merged the ratings across sources: IMDb and TMDB have different voters. "
+    "Instead, the TMDB charts are an independent check on the *pattern*, not a "
+    "movie-by-movie confirmation."
+)
 
 @st.cache_data(ttl=86400)
 def load_tmdb():
@@ -270,12 +276,10 @@ def load_tmdb():
         data[column] = pd.to_numeric(data[column], errors="coerce")
     return data
 
-
 try:
     tmdb = load_tmdb()
-except Exception as error:
-    st.error("The second movie dataset couldn't be loaded. Try refreshing.")
-    st.exception(error)
+except Exception:
+    st.error("The independent TMDB dataset is unavailable right now. Please refresh.")
     st.stop()
 
 tmdb_financial = tmdb[
@@ -284,195 +288,223 @@ tmdb_financial = tmdb[
     tmdb["vote_average"].between(0, 10) &
     tmdb["vote_count"].ge(50)
 ].copy()
-tmdb_financial["Gross_Multiple"] = (
-    tmdb_financial["revenue"] / tmdb_financial["budget"]
-)
-tmdb_financial["Budget_Group"] = pd.cut(
+tmdb_financial["Gross_Multiple"] = tmdb_financial["revenue"] / tmdb_financial["budget"]
+tmdb_financial["Budget_Tier"] = pd.cut(
     tmdb_financial["budget"],
     bins=[99_999, 1_000_000, 10_000_000, 50_000_000, float("inf")],
-    labels=["$0.1M–$1M", "$1M–$10M", "$10M–$50M", "Over $50M"]
+    labels=["$0.1–1M", "$1–10M", "$10–50M", "Over $50M"]
 )
-budget_stats = (
-    tmdb_financial.groupby("Budget_Group", observed=True)["Gross_Multiple"]
-    .agg(["median", "count"]).reset_index()
-)
-
-budget_plot = (
-    alt.Chart(budget_stats)
-    .mark_bar(color=GOLD, cornerRadiusEnd=3)
-    .encode(
-        x=alt.X("Budget_Group:N", sort=["$0.1M–$1M", "$1M–$10M", "$10M–$50M", "Over $50M"],
-                title="Recorded production budget"),
-        y=alt.Y("median:Q", title="Median worldwide revenue / budget"),
-        tooltip=[
-            alt.Tooltip("Budget_Group:N", title="Budget bracket"),
-            alt.Tooltip("median:Q", title="Median gross multiple", format=".2f"),
-            alt.Tooltip("count:Q", title="Films")
-        ]
-    )
-    .properties(height=340, title="How does the typical revenue multiple vary by budget?")
-    .configure_view(stroke=None)
-    .configure_axis(labelFontSize=13, titleFontSize=13)
-)
-st.altair_chart(budget_plot, use_container_width=True, theme=None)
-st.caption(
-    "Contextual figure 1 · Original analysis of the separate TMDB 5000 Movies dataset. "
-    "Source and code are linked at the end."
+tier_order = ["$0.1–1M", "$1–10M", "$10–50M", "Over $50M"]
+tier_stats = (
+    tmdb_financial.groupby("Budget_Tier", observed=True)
+    .agg(median_gross_multiple=("Gross_Multiple", "median"),
+         films=("id", "size"))
+    .reset_index()
 )
 st.write(
-    "These bars aren't a ranking of profit. Revenue is the amount of money reported "
-    "from ticket sales, not what a studio takes home after marketing, distribution and "
-    "other costs. Films with missing revenue or budgets below $100,000 were left out " 
-    "to avoid implausibly tiny budget entries distorting the comparisons. "
-    "Still, this is a way to compare commercial outcomes without treating a movie "
-    "with a $2 million budget as if it needed the same ticket sales as one costing $200 million."
+    "Think about two films: one made for $2 million, another for $200 million. "
+    "A $20 million worldwide gross is ten times the first movie's budget, "
+    "but only one-tenth of the second movie's. That is why this next figure "
+    "compares **gross relative to production budget**, not ticket sales alone. "
+    "The bars show the median—the middle film in each budget bracket—rather "
+    "than letting a handful of huge hits decide the result."
+)
+tier_plot = (
+    alt.Chart(tier_stats)
+    .mark_bar(color=GOLD, cornerRadiusEnd=4)
+    .encode(
+        x=alt.X("Budget_Tier:N", sort=tier_order, title="Production budget bracket",
+                axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("median_gross_multiple:Q", title="Median worldwide gross ÷ budget"),
+        tooltip=[
+            alt.Tooltip("Budget_Tier:N", title="Budget range"),
+            alt.Tooltip("median_gross_multiple:Q", title="Median gross multiple", format=".2f"),
+            alt.Tooltip("films:Q", title="Films in sample")
+        ]
+    ).properties(height=330, title="How far does each production dollar go?")
+    .configure_view(stroke=None)
+    .configure_axis(labelFontSize=13, titleFontSize=13, gridOpacity=.13)
+)
+st.altair_chart(tier_plot, use_container_width=True, theme=None)
+st.caption(
+    "ORIGINAL CONTEXTUAL FIGURE 1 · Independent TMDB 5000 Movies sample · "
+    "Naman Behl · Movie counts appear on hover."
+)
+if len(tier_stats) > 1:
+    first = tier_stats.loc[tier_stats["Budget_Tier"] == "$1–10M"]
+    big = tier_stats.loc[tier_stats["Budget_Tier"] == "Over $50M"]
+    if not first.empty and not big.empty:
+        small_v = float(first["median_gross_multiple"].iloc[0])
+        big_v = float(big["median_gross_multiple"].iloc[0])
+        if small_v > big_v:
+            comparison = "the $1–10 million films have a higher median gross-to-budget multiple"
+        elif small_v < big_v:
+            comparison = "the $50 million-plus films have a higher median gross-to-budget multiple"
+        else:
+            comparison = "the two budget groups have the same median multiple"
+        st.markdown(
+            f"**What this particular sample shows:** {comparison} "
+            f"({small_v:.2f}× versus {big_v:.2f}×). This compares *relative gross*, "
+            "not profit or the absolute size of the box office."
+        )
+st.write(
+    "This doesn't make small films a safer investment. An expensive movie may "
+    "bring in vastly more money overall, and we can't see its full marketing, "
+    "distribution or financing costs. Also, the dataset excludes films with "
+    "missing reported grosses or budgets below $100,000—so obscure and "
+    "unsuccessful movies may be underrepresented."
 )
 
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
-st.subheader("03 / Which genres can balance money and acclaim?")
+st.markdown('<div class="chapter">CHAPTER THREE / THE DOUBLE WIN</div>', unsafe_allow_html=True)
+st.subheader("Can a genre deliver both an audience and a return?")
 st.write(
-    "One possible explanation is genre. Some kinds of films may attract loyal audiences "
-    "without needing huge productions. In the same independent TMDB sample, each point "
-    "below represents a genre. The horizontal position shows the median audience score; "
-    "the vertical position shows the median worldwide revenue-to-budget multiple. "
-    "A point near the upper right combines stronger typical ratings with a higher "
-    "commercial multiple, but it still doesn't demonstrate causation."
+    "A high gross multiple alone isn't the entire story. What about audience "
+    "reception? To look for both at once, I defined a **double win** as a film "
+    "with a TMDB audience score of at least 7/10 *and* worldwide ticket "
+    "revenue of at least twice its recorded production budget. The 2× line "
+    "is only a comparison rule, NOT a profitability threshold. "
+    "This is a stricter question: what share of films in each genre manage both?"
 )
 
-# Movies can have more than one genre in TMDB; one film can count in several groups.
-def read_genres(value):
+def parse_genres(value):
     if not isinstance(value, str):
         return []
     try:
-        return [genre["name"] for genre in json.loads(value)]
+        return [item["name"] for item in json.loads(value)]
     except (ValueError, TypeError, KeyError):
         return []
 
-tmdb_financial["Genre"] = tmdb_financial["genres"].apply(read_genres)
-genre_rows = tmdb_financial.explode("Genre").dropna(subset=["Genre"])
-genre_stats = (
-    genre_rows.groupby("Genre")
-    .agg(
-        count=("id", "size"),
-        median_rating=("vote_average", "median"),
-        median_multiple=("Gross_Multiple", "median")
-    )
-    .reset_index()
+tmdb_financial["Genres_List"] = tmdb_financial["genres"].apply(parse_genres)
+tmdb_financial["Double_Win"] = (
+    tmdb_financial["Gross_Multiple"].ge(2) &
+    tmdb_financial["vote_average"].ge(7)
 )
-genre_stats = genre_stats[genre_stats["count"] >= 40].copy()
-
+genres = (
+    tmdb_financial.explode("Genres_List")
+    .dropna(subset=["Genres_List"])
+)
+genre_stats = (
+    genres.groupby("Genres_List")
+    .agg(films=("id", "size"),
+         double_wins=("Double_Win", "sum"),
+         median_budget=("budget", "median"))
+    .reset_index()
+    .rename(columns={"Genres_List": "Genre"})
+)
+genre_stats["Share"] = genre_stats["double_wins"] / genre_stats["films"]
+genre_stats = genre_stats[genre_stats["films"] >= 40].sort_values("Share", ascending=False)
 genre_plot = (
     alt.Chart(genre_stats)
-    .mark_circle(color=BLUE, opacity=.82)
+    .mark_bar(color=BLUE, cornerRadiusEnd=3)
     .encode(
-        x=alt.X("median_rating:Q", scale=alt.Scale(zero=False),
-                title="Median TMDB audience score (out of 10)"),
-        y=alt.Y("median_multiple:Q",
-                title="Median worldwide revenue / budget"),
-        size=alt.Size("count:Q", legend=None, scale=alt.Scale(range=[120, 1000])),
+        x=alt.X("Share:Q", title="Share meeting both criteria",
+                axis=alt.Axis(format=".0%")),
+        y=alt.Y("Genre:N", sort="-x", title=None),
         tooltip=[
             alt.Tooltip("Genre:N", title="Genre"),
-            alt.Tooltip("median_rating:Q", title="Median rating", format=".2f"),
-            alt.Tooltip("median_multiple:Q", title="Median gross multiple", format=".2f"),
-            alt.Tooltip("count:Q", title="Films")
+            alt.Tooltip("Share:Q", title="Double-win share", format=".1%"),
+            alt.Tooltip("double_wins:Q", title="Films meeting both"),
+            alt.Tooltip("films:Q", title="Qualifying films"),
+            alt.Tooltip("median_budget:Q", title="Median budget ($)", format=",.0f")
         ]
     )
-    .properties(height=380, title="Genres: audience reception versus commercial reach")
+    .properties(height=440, title="Where do strong ratings and box-office multiples meet?")
+    .configure_view(stroke=None)
+    .configure_axis(labelFontSize=13, titleFontSize=13, gridOpacity=.12)
 )
-genre_labels = (
-    alt.Chart(genre_stats)
-    .mark_text(align="left", dx=9, fontSize=12, color=INK)
-    .encode(
-        x="median_rating:Q",
-        y="median_multiple:Q",
-        text="Genre:N"
-    )
-)
-st.altair_chart(
-    (genre_plot + genre_labels).configure_view(stroke=None).configure_axis(
-        labelFontSize=12, titleFontSize=13, gridOpacity=.18
-    ),
-    use_container_width=True, theme=None
-)
+st.altair_chart(genre_plot, use_container_width=True, theme=None)
 st.caption(
-    "Contextual figure 2 · Original analysis of TMDB 5000 Movies. "
-    "Films with multiple genres appear in more than one genre group."
+    "ORIGINAL CONTEXTUAL FIGURE 2 · TMDB 5000 Movies · Naman Behl · "
+    "A film may belong to multiple genres; figures show each genre's share "
+    "among eligible films with at least 40 examples."
 )
+if len(genre_stats):
+    leader = genre_stats.iloc[0]
+    st.markdown(
+        f"**A standout in this historical sample:** **{leader['Genre']}** has "
+        f"the highest share among the eligible genres, with "
+        f"{int(leader['double_wins'])} of {int(leader['films'])} "
+        f"films meeting both benchmarks ({leader['Share']:.0%}). "
+        "That describes this sample—not a formula for future releases."
+    )
 st.write(
-    "The genre view complicates the idea of a single blockbuster formula. A median "
-    "describes the middle film in a group, not every film, and categories with "
-    "different mixes of productions aren't directly comparable in every respect. "
-    "TMDB's audience scores also come from a different voting system than IMDb, "
-    "so I don't treat a TMDB 7 as equivalent to an IMDb 7."
+    "Genres are overlapping labels, so the same film may be counted in "
+    "multiple genre groups. A higher share can reflect many things: "
+    "which movies were recorded, how they were marketed, when they were "
+    "released, or how audiences voted. It does not prove that choosing "
+    "that genre will cause a movie to succeed."
 )
 
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
-st.subheader("The verdict / A bigger budget isn't a guarantee")
-st.markdown(
-    "The original movie sample challenges the idea that spending more automatically "
-    "brings better audience ratings. The separate TMDB sample adds another layer: "
-    "budget brackets and genres can have very different box-office multiples. "
-    "Taken together, the charts point to a more interesting question than "
-    "'How much should a movie cost?': **what kind of audience is it trying to reach, "
-    "and what would success look like at that scale?**"
+st.markdown('<div class="chapter">FINAL CUT / WHAT THE DATA CAN SAY</div>', unsafe_allow_html=True)
+st.subheader("Money buys scale. It doesn't buy certainty.")
+st.write(
+    "The first dataset makes something visible that budgets alone hide: "
+    "films of different sizes can attract substantial worldwide ticket "
+    "sales, while audience scores still vary across the chart. The "
+    "independent TMDB sample lets us evaluate that tension more fairly "
+    "by considering revenue relative to production cost and asking "
+    "whether films also win over viewers. The answer is more nuanced "
+    "than 'small is better' or 'big always wins.'"
 )
-st.markdown(
-    "I don't think we can define a great film using one formula. But we can see why "
-    "a smaller film may be a worthwhile creative and commercial bet without pretending "
-    "that a high revenue multiple guarantees actual profit, or that ratings capture "
-    "everything people love about cinema."
+st.write(
+    "The bigger lesson for me is that a blockbuster is not one outcome. "
+    "A studio can chase total revenue, a filmmaker can aim for an enthusiastic "
+    "audience, and a small production can make a much larger gross relative "
+    "to its budget. Those goals sometimes overlap—but the data give us "
+    "good reasons not to assume they always do."
 )
 
-with st.expander("Data sources, analysis code and important limitations"):
+with st.expander("The evidence: sources, code, method and limitations"):
     st.markdown(
-        "**Primary dataset:** [Vega Movies](" + DATA_PAGE + "), "
-        "loaded from [the source JSON](" + DATA_URL + "). "
-        "This is a historical teaching dataset of 3,201 movies, not a comprehensive "
-        "or representative census. The first interactive figure uses this dataset."
+        "**Data 1 · Vega Movies:** [dataset documentation](" + DATA_PAGE + ") "
+        "and [raw JSON](" + DATA_URL + "). This dataset has 3,201 historical "
+        "records, with missing values and known data-quality limitations. "
+        "The large interactive chart and its linked small charts use Vega only."
     )
     st.markdown(
-        "**Additional contextual dataset:** [TMDB 5000 Movie Dataset](" + TMDB_PAGE + "), "
-        "sourced from The Movie Database and loaded from "
-        "[a public GitHub copy](" + TMDB_URL + "). "
-        "It contains a different historical sample with budgets, ticket revenue, "
-        "vote scores and genres. Both contextual figures (02 and 03) use this "
-        "second dataset, not the Vega Movies sample."
+        "**Data 2 · TMDB 5000 Movies:** [dataset listing](" + TMDB_PAGE + ") "
+        "and the [exact public CSV used](" + TMDB_URL + "). "
+        "The dataset provides a *separate* historical sample and supplies "
+        "both supporting figures. IMDb and TMDB scores are not merged or "
+        "treated as interchangeable."
     )
     st.markdown(
-        "**Original figures and reproducibility:** All three sections were visualized "
-        "and coded by Naman Behl. The full implementation and data transformations "
-        "for both contextual figures appear in "
-        "[the public GitHub source](" + CODE_URL + ")."
+        "**Authorship and analysis:** All three figures are my own work "
+        "for this project. See the [public Python / Altair source code](" + CODE_URL + ") "
+        "for the complete data cleaning, calculations and chart definitions."
     )
     st.markdown(
-        "**Methods:** The main chart shows films with recorded budgets of at least "
-        "$100,000, positive worldwide revenue, and IMDb scores between 0 and 10, "
-        "with optional genre and vote-count filters. Its dot color distinguishes "
-        "IMDb ratings of 7+ from lower scores. The independent TMDB figures also "
-        "require at least $100,000 in budget, positive reported revenue and "
-        "at least 50 rating votes. Budget-group results use medians; genre points "
-        "require at least 40 qualifying movies. Films may belong to multiple genres."
+        "**Filtering:** The core Vega chart includes positive worldwide gross, "
+        "recorded production budget of at least $100,000, and valid IMDb scores, "
+        "with reader-controlled genre and vote-count filters. TMDB figures require "
+        "the same minimum recorded budget, positive worldwide gross, a valid "
+        "0–10 TMDB vote score and at least 50 votes. Genre comparisons require "
+        "40 or more qualifying films."
     )
     st.markdown(
-        "**Important:** Because the two datasets cover different historical film "
-        "samples, the supporting figures are a comparison, not a direct "
-        "movie-by-movie validation. The $100,000 threshold is a cleaning choice "
-        "rather than an industry definition of a small-budget film."
+        "**How to read gross ÷ budget:** This is an observable ticket-sales "
+        "multiple, **not net profit, break-even, or investment return**. "
+        "Cinema and distributor revenue splits, marketing, tax arrangements, "
+        "financing and other costs are excluded. The 2× rule in the second "
+        "contextual chart is a transparent research choice, not a standard "
+        "industry break-even figure."
     )
     st.markdown(
-        "**Limitations:** Worldwide gross divided by production budget is **not profit** "
-        "or return on investment. Marketing expenses, theater revenue shares, and many "
-        "other costs are missing. Dollar values are historical, not inflation-adjusted. "
-        "IMDb and TMDB ratings come from different audiences and methods. "
-        "Missing data and selection biases affect both datasets."
+        "**Scope and selection effects:** Both collections are historical and "
+        "nonrandom. Their films and revenue records are incomplete; dollar "
+        "values are not adjusted for inflation. Including only films with "
+        "positive reported revenue may bias comparisons. The $100,000 floor "
+        "avoids implausibly tiny recorded budgets but excludes some genuinely "
+        "small films. No causal claim is made."
     )
     st.markdown(
-        "**Rights and attribution:** The Vega catalog does not specify a license "
-        "for this individual teaching file. TMDB credits are acknowledged; "
-        "[TMDB describes noncommercial use with attribution]"
-        "(https://developer.themoviedb.org/docs/faq). "
-        "This classroom article loads the sources without redistributing the "
-        "full dataset files or claiming commercial reuse permission."
+        "**Attribution and permissions:** Vega's Movies page reports no "
+        "specified file license. TMDB is attributed here and has "
+        "[usage guidance](https://developer.themoviedb.org/docs/faq). "
+        "The app analyzes the linked files rather than redistributing "
+        "full copies or claiming broad reuse rights."
     )
 
-st.caption("© 2026 Naman Behl · IS 445 Final Project · Film data: Vega Movies and TMDB")
+st.caption("© 2026 Naman Behl · IS 445 Final Project 3.4 · Original charts · Data: Vega Movies & TMDB")
