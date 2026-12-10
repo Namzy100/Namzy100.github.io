@@ -1,8 +1,8 @@
-# The Blockbuster Myth — IS 445 Final Project 3.1 (Revised)
+# The Blockbuster Myth — IS 445 Final Project 3.4 Resubmission
 
 **Author:** Naman Behl (individual project)
 
-**Story:** Can smaller-budget movies succeed at the box office *and* with audiences? A public-facing Streamlit article responding to instructor feedback on the initial draft.
+**Story:** Can smaller-budget movies succeed at the box office *and* with audiences? A public-facing Streamlit article responding to instructor feedback on the initial draft. Both sources apply a $100,000 minimum recorded production budget for the finance analysis.
 
 ## Dataset 1 — Main interactive visualization
 
@@ -10,7 +10,7 @@ Vega Movies: https://vega.github.io/vega-datasets/datasets/movies/
 
 Source JSON: https://cdn.jsdelivr.net/npm/vega-datasets@1/data/movies.json
 
-The central budget-versus-IMDb scatter plot lets readers brush-select movies to update genre counts and critic comparisons. Hover shows worldwide gross relative to budget where available.
+The central interactive chart directly compares production budget (horizontal axis), worldwide box-office revenue (vertical axis), and IMDb audience rating (dot color). Brush-selection updates genre counts and critic comparisons. A dashed reference line marks worldwide gross equal to budget, not profit. Hover reveals the movie-level figures.
 
 ## Dataset 2 — Independent supporting evidence
 
