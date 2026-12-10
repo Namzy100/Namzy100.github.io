@@ -222,8 +222,19 @@ else:
         .properties(width=350, height=270, title="Do critics agree with viewers?")
     )
 
+    # One-to-one gross/budget reference, not a profit threshold.
+    budget_reference = (
+        alt.Chart(pd.DataFrame({
+            "Budget_M": [0.1, 1_000],
+            "Worldwide_M": [0.1, 1_000]
+        }))
+        .mark_line(color="#A9ABB0", strokeDash=[5, 5], opacity=.65, size=2)
+        .encode(x="Budget_M:Q", y="Worldwide_M:Q")
+    )
+
     dashboard = alt.vconcat(
-        driver, alt.hconcat(chosen_genres, chosen_critics, spacing=32),
+        alt.layer(budget_reference, driver),
+        alt.hconcat(chosen_genres, chosen_critics, spacing=32),
         spacing=38
     ).configure_view(stroke=None).configure_axis(
         labelFontSize=12, titleFontSize=13, gridOpacity=.17
