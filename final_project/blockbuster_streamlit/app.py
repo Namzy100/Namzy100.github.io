@@ -2,7 +2,6 @@
 import altair as alt
 import json
 import pandas as pd
-import numpy as np
 import streamlit as st
 
 DATA_URL = "https://cdn.jsdelivr.net/npm/vega-datasets@1/data/movies.json"
@@ -255,6 +254,39 @@ else:
         "are related questions, but they are not the same thing."
     )
 
+
+st.markdown('<div class="chapter">A FEW FILMS BEHIND THE DOTS</div>', unsafe_allow_html=True)
+st.write(
+    "The scatter plot is made up of individual titles, not just averages. "
+    "Here are examples that meet a simple test: IMDb 7 or above and "
+    "worldwide gross at least five times budget, with production budgets "
+    "between $500,000 and $10 million. This is a deliberately selective "
+    "illustration, not a ranking of cinema or profit."
+)
+examples = ratings[
+    ratings["Production_Budget"].between(500_000, 10_000_000) &
+    ratings["Gross_Multiple"].ge(5) &
+    ratings["IMDB_Rating"].ge(7) &
+    ratings["IMDB_Votes"].ge(1_000)
+].copy()
+examples = examples.sort_values(
+    ["Gross_Multiple", "IMDB_Votes"], ascending=[False, False]
+).drop_duplicates("Title").head(3)
+if len(examples):
+    showcase = st.columns(len(examples))
+    for panel, (_, film) in zip(showcase, examples.iterrows()):
+        with panel:
+            st.markdown(f"**{film['Title']}**")
+            st.metric("Worldwide gross / budget", f"{film['Gross_Multiple']:.1f}×")
+            st.caption(
+                f"Budget ${film['Budget_M']:.2f}M · "
+                f"IMDb {film['IMDB_Rating']:.1f}/10 · "
+                f"Worldwide gross ${film['Worldwide_Gross'] / 1_000_000:.1f}M"
+            )
+st.caption(
+    "Examples from Vega Movies, ordered by gross-to-budget multiple. "
+    "They're illustrative, not evidence of profitability."
+)
 
 st.markdown('<div class="rule"></div>', unsafe_allow_html=True)
 st.markdown('<div class="chapter">CHAPTER TWO / AN INDEPENDENT CHECK</div>', unsafe_allow_html=True)
