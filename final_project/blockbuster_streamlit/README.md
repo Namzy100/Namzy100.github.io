@@ -1,29 +1,42 @@
-# The Blockbuster Formula — Final Project 3.1
+# The Blockbuster Myth — IS 445 Final Project 3.1 (Revised)
 
 **Author:** Naman Behl (individual project)
 
-A public-facing cinema data story made with Streamlit, Altair and Pandas for IS 445.
+**Story:** Can smaller-budget movies succeed at the box office *and* with audiences? A public-facing Streamlit article responding to instructor feedback on the initial draft.
 
-## Content
-- Central interactive budget-versus-IMDb scatter plot with a selection brush that updates two charts
-- Contextual visualization 1: median IMDb ratings across screenplay sources
-- Contextual visualization 2: median worldwide gross-to-budget ratios by genre
-- Narrative explanation, definitions, caveats and data citations
+## Dataset 1 — Main interactive visualization
 
-**Primary dataset:** https://vega.github.io/vega-datasets/datasets/movies/
+Vega Movies: https://vega.github.io/vega-datasets/datasets/movies/
 
-**Raw data URL:** https://cdn.jsdelivr.net/npm/vega-datasets@1/data/movies.json
+Source JSON: https://cdn.jsdelivr.net/npm/vega-datasets@1/data/movies.json
 
-## Deployment
-Use Streamlit Community Cloud with:
-- Repository: Namzy100/Namzy100.github.io
-- Branch: main
-- Main file path: final_project/blockbuster_streamlit/app.py
+The central budget-versus-IMDb scatter plot lets readers brush-select movies to update genre counts and critic comparisons. Hover shows worldwide gross relative to budget where available.
 
-Dependencies live next to app.py in requirements.txt.
+## Dataset 2 — Independent supporting evidence
 
-Run locally:
-pip install -r final_project/blockbuster_streamlit/requirements.txt
-streamlit run final_project/blockbuster_streamlit/app.py
+TMDB 5000 Movie Dataset: https://www.kaggle.com/datasets/tmdb/tmdb-movie-metadata
 
-This is a public-facing continuation of Part 1 and Part 2. The dataset's license is unspecified by its host; use is framed as attributed educational analysis, not unrestricted redistribution.
+Public CSV mirror: https://raw.githubusercontent.com/vamshi121/TMDB-5000-Movie-Dataset/main/tmdb_5000_movies.csv
+
+**Two new contextual figures based on this separate dataset:**
+1. Median worldwide gross/budget multiple by production-budget tier.
+2. Median audience score versus median gross/budget multiple by genre.
+
+Both figures are originally computed in `app.py` and explicitly credited in the article. They are not reuses of the first dataset.
+
+## Reproducibility / deployment
+
+Main script: `final_project/blockbuster_streamlit/app.py`
+
+Dependencies: `final_project/blockbuster_streamlit/requirements.txt`
+
+Streamlit Community Cloud settings:
+- Repo: `Namzy100/Namzy100.github.io`
+- Branch: `main`
+- Main file: `final_project/blockbuster_streamlit/app.py`
+
+App: https://blockbuster-formula-is445.streamlit.app/
+
+### Caveats
+
+Both datasets are historical samples with incomplete financial information. Worldwide gross divided by production budget is not profit. Different platform scores aren't interchangeable. TMDB acknowledges noncommercial educational access with attribution; the Vega movie file's exact license is unspecified. This project links to the source files rather than redistributing the entire datasets.
