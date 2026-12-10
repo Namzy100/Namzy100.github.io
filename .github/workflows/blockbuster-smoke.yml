@@ -1,0 +1,36 @@
+name: Blockbuster Streamlit smoke test
+
+on:
+  push:
+    paths:
+      - "final_project/blockbuster_streamlit/**"
+      - ".github/workflows/blockbuster-smoke.yml"
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install app dependencies
+        run: pip install -r final_project/blockbuster_streamlit/requirements.txt
+      - name: Compile Python
+        run: python -m py_compile final_project/blockbuster_streamlit/app.py
+      - name: Run Streamlit AppTest
+        env:
+          STREAMLIT_SERVER_HEADLESS: "true"
+        run: |
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          app = "final_project/blockbuster_streamlit/app.py"
+          test = AppTest.from_file(app, default_timeout=90).run()
+          assert not test.exception, [str(e.message) for e in test.exception]
+          assert len(test.title) >= 1
+          assert any("Blockbuster Myth" in t.value for t in test.title)
+          assert len(test.get("vega_lite_chart")) >= 3
+          print("AppTest: title, chart render and no Python exceptions OK")
+          PY
